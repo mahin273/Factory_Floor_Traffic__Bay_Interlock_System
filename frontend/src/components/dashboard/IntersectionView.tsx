@@ -403,14 +403,14 @@ export function IntersectionView({
                     filled={false}
                   />
                   <text
-                    x={g.panel.x + 38}
+                    x={g.panel.x + 36}
                     y={g.panel.y + 68}
                     fill="#E8EBEF"
-                    fontSize={10.5}
+                    fontSize={9.5}
                     fontWeight={600}
                     fontFamily="var(--font-mono)"
                   >
-                    {desInvalid ? 'ERR' : `${desVis.letter} ${desVis.label.slice(0, 4)}`}
+                    {desInvalid ? 'ERR' : `${desVis.letter} ${desVis.label === 'YELLOW' ? 'YEL' : desVis.label === 'UNKNOWN' ? 'UNK' : desVis.label}`}
                   </text>
                 </g>
 
@@ -442,14 +442,14 @@ export function IntersectionView({
                     filled={safeActual !== 'UNKNOWN'}
                   />
                   <text
-                    x={g.panel.x + 132}
+                    x={g.panel.x + 130}
                     y={g.panel.y + 68}
                     fill="#E8EBEF"
-                    fontSize={10.5}
+                    fontSize={9.5}
                     fontWeight={600}
                     fontFamily="var(--font-mono)"
                   >
-                    {actInvalid ? 'ERR' : `${actVis.letter} ${actVis.label.slice(0, 4)}`}
+                    {actInvalid ? 'ERR' : `${actVis.letter} ${actVis.label === 'YELLOW' ? 'YEL' : actVis.label === 'UNKNOWN' ? 'UNK' : actVis.label}`}
                   </text>
                 </g>
 

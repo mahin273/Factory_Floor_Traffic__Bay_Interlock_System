@@ -30,11 +30,14 @@ export function MonitorPage() {
   );
   const { data: queuedVehicles = [] } = useQueuedVehicles(selectedJunctionId);
 
+  const needsTicker = Boolean(snapshot?.pending_command || snapshot?.manual);
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
+    if (!needsTicker) return;
+    setNowMs(Date.now());
     const id = window.setInterval(() => setNowMs(Date.now()), 250);
     return () => window.clearInterval(id);
-  }, []);
+  }, [needsTicker]);
 
   return (
     <PageContainer title="Junction Monitor">

@@ -1,5 +1,10 @@
 import { useEffect } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {
   createJunction,
   listJunctions,
@@ -53,6 +58,7 @@ export function useQueuedVehicles(junctionId: string | null) {
     queryKey: ['junction-vehicles', junctionId, snapshotVersion],
     queryFn: () => listQueuedVehicles(junctionId!),
     enabled: Boolean(junctionId),
+    placeholderData: keepPreviousData,
     refetchInterval: 5000,
   });
 }
