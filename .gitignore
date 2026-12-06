@@ -1,0 +1,9 @@
+node_modules
+dist
+.env
+*.log
+coverage
+.DS_Store
+index.md
+DesignDoc.md
+Factory_Floor_Traffic_Assessment_Problem_Statement.md
