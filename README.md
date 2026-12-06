@@ -4,6 +4,16 @@ Event-driven backend interlock engine and industrial operator console for managi
 
 ---
 
+## Operator Console Showcase
+
+| Overview (`DES` vs `ACT` & Approach Queues) | Junction Monitor (Live Interlock & Queue State) |
+|---|---|
+| ![Overview](docs/screenshots/overview.png) | ![Junction Monitor](docs/screenshots/monitor.png) |
+| **Operator Controls & PLC Simulation** | **Immutable Event History (`audit_log`)** |
+| ![Operator Controls](docs/screenshots/controls.png) | ![Event History](docs/screenshots/history.png) |
+
+---
+
 ## Quick Start
 
 ```bash
