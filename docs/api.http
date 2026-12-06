@@ -1,0 +1,123 @@
+@baseUrl = http://localhost:4000
+@junctionId = A
+
+### 1. Health check
+GET {{baseUrl}}/health
+
+### 2. List all junctions
+GET {{baseUrl}}/api/junctions
+
+### 3. Get junction A detail (config + snapshot)
+GET {{baseUrl}}/api/junctions/{{junctionId}}
+
+### 4. List currently queued vehicles for junction A
+GET {{baseUrl}}/api/junctions/{{junctionId}}/vehicles
+
+### 5. Create a T-junction (Junction B)
+POST {{baseUrl}}/api/junctions
+Content-Type: application/json
+
+{
+  "id": "B",
+  "name": "Junction B (Loading Bay)",
+  "phases": [
+    { "id": "NS", "directions": ["NORTH", "SOUTH"] },
+    { "id": "E", "directions": ["EAST"] }
+  ],
+  "timings": {
+    "yellow_s": 5,
+    "all_red_s": 2
+  }
+}
+
+### 6. Ingest telemetry: TRUCK arrived NORTH
+POST {{baseUrl}}/api/telemetry/events
+Content-Type: application/json
+
+{
+  "event_id": "11111111-1111-4111-8111-111111111101",
+  "junction_id": "A",
+  "event_type": "VEHICLE_ARRIVED",
+  "vehicle_id": "TRK-101",
+  "vehicle_type": "TRUCK",
+  "direction": "NORTH",
+  "sequence_no": 1,
+  "timestamp": "2026-12-07T10:00:00Z"
+}
+
+### 7. Ingest telemetry: EMERGENCY arrived EAST (triggers preemption)
+POST {{baseUrl}}/api/telemetry/events
+Content-Type: application/json
+
+{
+  "event_id": "11111111-1111-4111-8111-111111111102",
+  "junction_id": "A",
+  "event_type": "VEHICLE_ARRIVED",
+  "vehicle_id": "EMG-901",
+  "vehicle_type": "EMERGENCY",
+  "direction": "EAST",
+  "sequence_no": 1,
+  "timestamp": "2026-12-07T10:00:02Z"
+}
+
+### 8. Ingest telemetry: EMERGENCY cleared EAST
+POST {{baseUrl}}/api/telemetry/events
+Content-Type: application/json
+
+{
+  "event_id": "11111111-1111-4111-8111-111111111103",
+  "junction_id": "A",
+  "event_type": "VEHICLE_CLEARED",
+  "vehicle_id": "EMG-901",
+  "vehicle_type": "EMERGENCY",
+  "direction": "EAST",
+  "sequence_no": 2,
+  "timestamp": "2026-12-07T10:00:15Z"
+}
+
+### 9. Operator Command: Manual Green Request
+POST {{baseUrl}}/api/junctions/{{junctionId}}/commands
+Content-Type: application/json
+
+{
+  "command_id": "22222222-2222-4222-8222-222222222201",
+  "type": "MANUAL_GREEN_REQUEST",
+  "operator_id": "op-1",
+  "direction": "EAST",
+  "duration_seconds": 60
+}
+
+### 10. Operator Command: Return to Automatic
+POST {{baseUrl}}/api/junctions/{{junctionId}}/commands
+Content-Type: application/json
+
+{
+  "command_id": "22222222-2222-4222-8222-222222222202",
+  "type": "RETURN_TO_AUTOMATIC",
+  "operator_id": "op-1"
+}
+
+### 11. Set simulated controller behavior (HOLD / NORMAL / DELAY / NACK_NEXT / OFFLINE)
+POST {{baseUrl}}/api/sim/junctions/{{junctionId}}/controller-behavior
+Content-Type: application/json
+
+{
+  "behavior": "HOLD"
+}
+
+### 12. Manual Controller ACK / NACK / OFFLINE
+POST {{baseUrl}}/api/controller/ack
+Content-Type: application/json
+
+{
+  "junction_id": "A",
+  "command_id": "REPLACE_WITH_PENDING_COMMAND_ID",
+  "status": "ACK"
+}
+
+### 13. Query filterable audit history
+GET {{baseUrl}}/api/junctions/{{junctionId}}/history?mode=AUTOMATIC&order=desc&page=1&page_size=25
+
+### 14. Subscribe to live SSE stream (snapshot, audit, heartbeat)
+GET {{baseUrl}}/api/junctions/{{junctionId}}/stream
+Accept: text/event-stream
