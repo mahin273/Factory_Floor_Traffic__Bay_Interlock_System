@@ -11,9 +11,12 @@ import {
 } from '@/components/ui/table';
 import { formatTimestamp } from '@/lib/time';
 import { useAppStore } from '@/store/useAppStore';
+import { AuditRecord } from '@/types/api';
+
+const EMPTY_AUDIT: AuditRecord[] = [];
 
 export function RecentEvents({ junctionId }: { junctionId: string }) {
-  const events = useAppStore((s) => s.recentAuditByJunction[junctionId] ?? []);
+  const events = useAppStore((s) => s.recentAuditByJunction[junctionId] ?? EMPTY_AUDIT);
 
   return (
     <Card>

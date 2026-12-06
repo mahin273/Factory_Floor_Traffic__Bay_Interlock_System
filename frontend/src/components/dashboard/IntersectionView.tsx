@@ -108,11 +108,17 @@ export function IntersectionView({
   const serverOffsetMs = useAppStore((s) => s.serverOffsetMs);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
+  const needsCountdown =
+    (snapshot.stage === 'YELLOW' || snapshot.stage === 'ALL_RED') &&
+    snapshot.stage_confirmed &&
+    Boolean(snapshot.stage_deadline_at);
+
   useEffect(() => {
-    if (!snapshot.stage_deadline_at) return;
-    const id = window.setInterval(() => setNowMs(Date.now()), 100);
+    if (!needsCountdown) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), 250);
     return () => window.clearInterval(id);
-  }, [snapshot.stage_deadline_at]);
+  }, [needsCountdown, snapshot.stage_deadline_at]);
 
   const directions = getConfiguredDirections(config);
   const desiredConflict = detectConflictingGreens(config, snapshot.desired_signals);

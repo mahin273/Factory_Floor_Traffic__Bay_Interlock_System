@@ -277,7 +277,10 @@ function scheduleNextTimer(
   if (state.pendingCommand) {
     candidates.push(state.pendingCommand.ackDeadlineAt);
   }
-  if (state.stageDeadlineAt !== null) {
+  if (
+    state.stageDeadlineAt !== null &&
+    (state.stage !== 'GREEN' || state.stageDeadlineAt > now)
+  ) {
     candidates.push(state.stageDeadlineAt);
   }
   if (state.manual) {
@@ -301,7 +304,9 @@ function scheduleNextTimer(
           minGreenAt,
           stats.oldestArrivedAt + cfg.timings.starvationS * 1000,
         );
-        candidates.push(starvAt);
+        if (starvAt > now) {
+          candidates.push(starvAt);
+        }
       }
     }
   }
