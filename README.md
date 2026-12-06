@@ -184,7 +184,7 @@ On server boot (`backend/src/application/recovery.ts`, executed before HTTP list
 - **Persistence & Concurrency:** PostgreSQL 16 schema + trigger-enforced immutable `audit_log`, `JunctionActor` serial mailbox + `FOR UPDATE` row locks, `TimerRuntime`, simulated `ControllerAdapter`, `SseHub`, and startup crash recovery.
 - **REST & SSE API:** All endpoints (`/api/junctions`, `/api/junctions/:id`, `/stream`, `/vehicles`, `/commands`, `/history`, `/api/telemetry/events`, `/api/controller/ack`, `/api/sim/junctions/:id/controller-behavior`, `/health`) with Zod validation and integration tests against real PostgreSQL.
 - **Operator Console:** 6-page industrial dark console (`Overview`, `Junction Monitor`, `Operator Controls`, `Event History`, `Junction Management`, `System Health`), data-driven SVG `IntersectionView` with `DES`/`ACT` signal heads, 6-request `Concurrent Stress Test` dialog, `CommandTracker`, and frontend Vitest suite.
-- **API Collection:** Executable HTTP requests in `docs/api.http`.
+- **API Collections:** Executable HTTP requests in `docs/api.http` and importable Postman v2.1 collection in `docs/postman_collection.json`.
 
 ### Next Steps
 - **MQTT Telemetry Transport:** Optional MQTT subscriber feeding the same `JunctionActor.handleTelemetry` pipeline.

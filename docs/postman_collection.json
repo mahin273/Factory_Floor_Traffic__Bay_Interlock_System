@@ -1,0 +1,440 @@
+{
+  "info": {
+    "name": "Factory Floor Traffic & Bay Interlock System",
+    "_postman_id": "7f6b4b2a-9a3f-4e4e-9d1a-0a6d2c1b0001",
+    "description": "REST & SSE API collection for the Factory Floor Traffic & Bay Interlock System. Update the `baseUrl` collection variable to target local (`http://localhost:4000`) or production (Render).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000",
+      "type": "string"
+    },
+    {
+      "key": "junctionId",
+      "value": "A",
+      "type": "string"
+    },
+    {
+      "key": "operatorId",
+      "value": "op-1",
+      "type": "string"
+    },
+    {
+      "key": "pendingCommandId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. System & Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Returns backend uptime, PostgreSQL connectivity and latency, active SSE client count, and per-junction mode/controller summary."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Junctions & Live State",
+      "item": [
+        {
+          "name": "List All Junctions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/junctions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "junctions"]
+            },
+            "description": "Lists all configured junctions with their latest snapshot and queue summary."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Junction Detail & Snapshot",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const data = pm.response.json();",
+                  "const pendingId = data && data.snapshot && data.snapshot.pendingCommand && data.snapshot.pendingCommand.commandId;",
+                  "if (pendingId) {",
+                  "  pm.collectionVariables.set('pendingCommandId', pendingId);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/junctions/{{junctionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "junctions", "{{junctionId}}"]
+            },
+            "description": "Returns junction config and live snapshot. Automatically stores `snapshot.pendingCommand.commandId` into `{{pendingCommandId}}` if present."
+          },
+          "response": []
+        },
+        {
+          "name": "List Queued Vehicles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/junctions/{{junctionId}}/vehicles",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "junctions", "{{junctionId}}", "vehicles"]
+            },
+            "description": "Lists active queued vehicles derived from `arrived_seq > cleared_seq` markers."
+          },
+          "response": []
+        },
+        {
+          "name": "Create T-Junction (Junction B)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"B\",\n  \"name\": \"Junction B (Loading Bay)\",\n  \"phases\": [\n    { \"id\": \"NS\", \"directions\": [\"NORTH\", \"SOUTH\"] },\n    { \"id\": \"E\", \"directions\": [\"EAST\"] }\n  ],\n  \"timings\": {\n    \"yellow_s\": 5,\n    \"all_red_s\": 2\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/junctions",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "junctions"]
+            },
+            "description": "Dynamically creates a new junction (e.g. a 3-way T-junction) and starts its actor and initial ALL_RED boot probe."
+          },
+          "response": []
+        },
+        {
+          "name": "Subscribe to Live SSE Stream",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/event-stream"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/junctions/{{junctionId}}/stream",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "junctions", "{{junctionId}}", "stream"]
+            },
+            "description": "Long-lived Server-Sent Events stream emitting `snapshot`, `audit`, and 5s `heartbeat` events."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "3. Telemetry Ingestion",
+      "item": [
+        {
+          "name": "Vehicle Arrived (TRUCK NORTH)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"junction_id\": \"{{junctionId}}\",\n  \"event_type\": \"VEHICLE_ARRIVED\",\n  \"vehicle_id\": \"TRK-101\",\n  \"vehicle_type\": \"TRUCK\",\n  \"direction\": \"NORTH\",\n  \"sequence_no\": 1,\n  \"timestamp\": \"{{$isoTimestamp}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/telemetry/events",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "telemetry", "events"]
+            },
+            "description": "Ingests a VEHICLE_ARRIVED event for a TRUCK on NORTH. Returns 202 ACCEPTED."
+          },
+          "response": []
+        },
+        {
+          "name": "Emergency Vehicle Arrived (EAST Preemption)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"junction_id\": \"{{junctionId}}\",\n  \"event_type\": \"VEHICLE_ARRIVED\",\n  \"vehicle_id\": \"EMG-901\",\n  \"vehicle_type\": \"EMERGENCY\",\n  \"direction\": \"EAST\",\n  \"sequence_no\": 1,\n  \"timestamp\": \"{{$isoTimestamp}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/telemetry/events",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "telemetry", "events"]
+            },
+            "description": "Ingests an EMERGENCY vehicle arrival on EAST, immediately preempting AUTOMATIC or MANUAL mode via safe YELLOW -> ALL_RED clearance."
+          },
+          "response": []
+        },
+        {
+          "name": "Vehicle Cleared (EMG-901 EAST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"junction_id\": \"{{junctionId}}\",\n  \"event_type\": \"VEHICLE_CLEARED\",\n  \"vehicle_id\": \"EMG-901\",\n  \"vehicle_type\": \"EMERGENCY\",\n  \"direction\": \"EAST\",\n  \"sequence_no\": 2,\n  \"timestamp\": \"{{$isoTimestamp}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/telemetry/events",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "telemetry", "events"]
+            },
+            "description": "Clears EMG-901 with sequence_no=2 (`arrived_seq === cleared_seq` removes it from the queue)."
+          },
+          "response": []
+        },
+        {
+          "name": "Duplicate Telemetry Idempotency Check",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"11111111-1111-4111-8111-111111111199\",\n  \"junction_id\": \"{{junctionId}}\",\n  \"event_type\": \"VEHICLE_ARRIVED\",\n  \"vehicle_id\": \"FLT-201\",\n  \"vehicle_type\": \"FORKLIFT\",\n  \"direction\": \"WEST\",\n  \"sequence_no\": 1,\n  \"timestamp\": \"2026-12-07T10:00:00.000Z\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/telemetry/events",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "telemetry", "events"]
+            },
+            "description": "First call returns `202 ACCEPTED`; repeating with the same fixed `event_id` returns `200 { \"status\": \"DUPLICATE\" }`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "4. Operator Commands",
+      "item": [
+        {
+          "name": "Manual Green Request (EAST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"command_id\": \"{{$guid}}\",\n  \"type\": \"MANUAL_GREEN_REQUEST\",\n  \"operator_id\": \"{{operatorId}}\",\n  \"direction\": \"EAST\",\n  \"duration_seconds\": 60\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/junctions/{{junctionId}}/commands",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "junctions", "{{junctionId}}", "commands"]
+            },
+            "description": "Acquires a manual lease (1-300 s) for `{{operatorId}}` and requests safe clearance to GREEN on EAST."
+          },
+          "response": []
+        },
+        {
+          "name": "Conflicting Operator Request (409 OVERRIDE_HELD)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"command_id\": \"{{$guid}}\",\n  \"type\": \"MANUAL_GREEN_REQUEST\",\n  \"operator_id\": \"op-2\",\n  \"direction\": \"NORTH\",\n  \"duration_seconds\": 60\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/junctions/{{junctionId}}/commands",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "junctions", "{{junctionId}}", "commands"]
+            },
+            "description": "When another operator holds an active MANUAL lease, returns `409 OVERRIDE_HELD`."
+          },
+          "response": []
+        },
+        {
+          "name": "Return to Automatic",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"command_id\": \"{{$guid}}\",\n  \"type\": \"RETURN_TO_AUTOMATIC\",\n  \"operator_id\": \"{{operatorId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/junctions/{{junctionId}}/commands",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "junctions", "{{junctionId}}", "commands"]
+            },
+            "description": "Releases a MANUAL lease or recovers from DEGRADED mode via an ALL_RED safety probe once controller connectivity is healthy."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "5. Controller & Simulation",
+      "item": [
+        {
+          "name": "Set Simulated Controller Behavior",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"behavior\": \"HOLD\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/sim/junctions/{{junctionId}}/controller-behavior",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "sim", "junctions", "{{junctionId}}", "controller-behavior"]
+            },
+            "description": "Sets simulated PLC behavior. Allowed `behavior` values: `NORMAL`, `HOLD`, `NACK_NEXT`, `OFFLINE`, `DELAY` (`delay_ms` is optional, 0-60000 ms)."
+          },
+          "response": []
+        },
+        {
+          "name": "Send Manual Controller ACK / NACK / OFFLINE",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"junction_id\": \"{{junctionId}}\",\n  \"command_id\": \"{{pendingCommandId}}\",\n  \"status\": \"ACK\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/controller/ack",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "controller", "ack"]
+            },
+            "description": "Manually acknowledges (`ACK`, `NACK`, or `OFFLINE`) the current pending command. Run `Get Junction Detail & Snapshot` first to auto-populate `{{pendingCommandId}}`."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "6. Audit History",
+      "item": [
+        {
+          "name": "Query Audit History",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/junctions/{{junctionId}}/history?order=desc&page=1&page_size=25",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "junctions", "{{junctionId}}", "history"],
+              "query": [
+                {
+                  "key": "order",
+                  "value": "desc"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "page_size",
+                  "value": "25"
+                },
+                {
+                  "key": "type",
+                  "value": "TELEMETRY_ACCEPTED,STAGE_CHANGED",
+                  "disabled": true
+                },
+                {
+                  "key": "direction",
+                  "value": "NORTH",
+                  "disabled": true
+                },
+                {
+                  "key": "mode",
+                  "value": "AUTOMATIC",
+                  "disabled": true
+                },
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "from",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "to",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Queries immutable `audit_log` entries with pagination and optional filters (`type`, `direction`, `mode`, `q`, `from`, `to`)."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
