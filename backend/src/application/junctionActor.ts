@@ -482,10 +482,37 @@ export class JunctionActor {
           { type: 'TICK' },
           now,
         );
+        this.lastTickAt = now;
+
+        const changed =
+          out.audit.length > 0 ||
+          out.state.mode !== record.state.mode ||
+          out.state.stage !== record.state.stage ||
+          out.state.activePhase !== record.state.activePhase ||
+          out.state.targetPhase !== record.state.targetPhase ||
+          out.state.stageConfirmed !== record.state.stageConfirmed ||
+          out.state.stageStartedAt !== record.state.stageStartedAt ||
+          out.state.stageDeadlineAt !== record.state.stageDeadlineAt ||
+          out.state.controller !== record.state.controller ||
+          out.state.degradedReason !== record.state.degradedReason ||
+          (out.state.pendingCommand?.commandId ?? null) !==
+            (record.state.pendingCommand?.commandId ?? null) ||
+          (out.state.manual?.expiresAt ?? null) !==
+            (record.state.manual?.expiresAt ?? null) ||
+          (out.state.emergency?.direction ?? null) !==
+            (record.state.emergency?.direction ?? null);
+
+        if (!changed) {
+          return {
+            effects: out.effects.filter((e) => e.type !== 'ARM_TIMER' || e.at > now),
+            snapshot: null as JunctionSnapshotDto | null,
+            auditRows: [] as AuditRow[],
+          };
+        }
+
         await updateState(client, this.junctionId, record.state.version, out.state, now);
         const auditRows = await appendMany(client, this.junctionId, now, out.audit);
         const snapshot = buildSnapshotDto(record.config, out.state, queues, now);
-        this.lastTickAt = now;
         return { effects: out.effects, snapshot, auditRows };
       });
 

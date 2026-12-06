@@ -408,4 +408,13 @@ describe('State machine engine (fake clock)', () => {
     expect(rej?.httpStatus).toBe(409);
     expect(rej?.code).toBe('CONTROLLER_UNAVAILABLE');
   });
+
+  it('does not re-arm immediate timer when GREEN maxGreen deadline passes with empty queues', () => {
+    const state = bootToGreen(0);
+    const pastMaxGreen = (state.stageDeadlineAt ?? 60_000) + 5_000;
+    const out = decide(cfg, state, {}, { type: 'TICK' }, pastMaxGreen);
+    expect(out.state.stage).toBe('GREEN');
+    const arm = out.effects.find((e) => e.type === 'ARM_TIMER');
+    expect(arm).toBeUndefined();
+  });
 });

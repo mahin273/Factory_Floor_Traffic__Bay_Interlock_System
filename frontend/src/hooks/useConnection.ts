@@ -28,13 +28,21 @@ export function deriveEffectiveConnection(
 export function useConnection() {
   const rawConnection = useAppStore((s) => s.connection);
   const lastSyncAt = useAppStore((s) => s.lastSyncAt);
-  const [nowMs, setNowMs] = useState(() => Date.now());
+  const [staleTick, setStaleTick] = useState(0);
 
   useEffect(() => {
-    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
+    if (lastSyncAt === null) return;
+    const remainingMs = lastSyncAt + STALE_THRESHOLD_MS + 50 - Date.now();
+    if (remainingMs <= 0) {
+      setStaleTick((t) => t + 1);
+      return;
+    }
+    const id = window.setTimeout(() => setStaleTick((t) => t + 1), remainingMs);
+    return () => window.clearTimeout(id);
+  }, [lastSyncAt]);
 
+  void staleTick;
+  const nowMs = Date.now();
   const derived = deriveEffectiveConnection(rawConnection, lastSyncAt, nowMs);
   return {
     ...derived,
