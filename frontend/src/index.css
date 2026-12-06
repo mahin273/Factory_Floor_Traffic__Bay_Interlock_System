@@ -85,3 +85,35 @@
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
+
+@keyframes veh-depart-north {
+  0% { transform: translate(285px, 148px); opacity: 1; }
+  100% { transform: translate(285px, 446px); opacity: 0; }
+}
+@keyframes veh-depart-south {
+  0% { transform: translate(355px, 332px); opacity: 1; }
+  100% { transform: translate(355px, 34px); opacity: 0; }
+}
+@keyframes veh-depart-east {
+  0% { transform: translate(414px, 205px); opacity: 1; }
+  100% { transform: translate(40px, 205px); opacity: 0; }
+}
+@keyframes veh-depart-west {
+  0% { transform: translate(226px, 275px); opacity: 1; }
+  100% { transform: translate(600px, 275px); opacity: 0; }
+}
+
+.veh-depart-NORTH { animation: veh-depart-north 850ms ease-in forwards; }
+.veh-depart-SOUTH { animation: veh-depart-south 850ms ease-in forwards; }
+.veh-depart-EAST  { animation: veh-depart-east 850ms ease-in forwards; }
+.veh-depart-WEST  { animation: veh-depart-west 850ms ease-in forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .veh-depart-NORTH,
+  .veh-depart-SOUTH,
+  .veh-depart-EAST,
+  .veh-depart-WEST {
+    animation: none;
+    opacity: 0;
+  }
+}

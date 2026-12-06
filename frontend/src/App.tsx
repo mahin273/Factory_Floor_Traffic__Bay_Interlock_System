@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import { Toaster } from '@/components/ui/sonner';
+import { useAutoClearSimulation } from '@/hooks/useAutoClearSimulation';
 import { useJunctionStream } from '@/hooks/useJunctionStream';
 import { ControlsPage } from '@/pages/Controls';
 import { HealthPage } from '@/pages/Health';
@@ -23,6 +24,7 @@ const queryClient = new QueryClient({
 function ConsoleShell() {
   const selectedJunctionId = useAppStore((s) => s.selectedJunctionId);
   useJunctionStream(selectedJunctionId);
+  useAutoClearSimulation(selectedJunctionId);
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
