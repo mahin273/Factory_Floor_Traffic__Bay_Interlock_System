@@ -44,6 +44,29 @@ cd backend && npm run stress
 
 ## 1. Architecture & Concurrency Strategy
 
+### System Architecture
+
+```mermaid
+flowchart TD
+  UI["Operator Console (frontend/src)"] -->|REST Commands and Telemetry| HTTP["Transport Layer (backend/src/http - Express 5 + Zod)"]
+  Timers["TimerRuntime (Deadlines + 1 s Sweep)"] -->|TICK| Actor
+  PLC["ControllerAdapter (PLC ACK / NACK)"] -->|CONTROLLER_ACK| Actor
+  HTTP -->|Enqueue Intent or Event| Actor["Application Layer (JunctionActor Serial Mailbox)"]
+
+  subgraph Tx ["Infrastructure Transaction (withTx - READ COMMITTED)"]
+    Lock["SELECT ... FOR UPDATE + Idempotency"] --> Domain["Domain Engine (decide + Safety Invariants)"]
+    Domain --> Persist["Optimistic Version Check + Audit Log"]
+  end
+
+  Actor --> Lock
+  Persist <--> DB[("PostgreSQL (junctions, vehicles, telemetry_events, processed_commands, audit_log)")]
+  Persist -- "After COMMIT (Persist-Before-Effect)" --> Effects["Post-Commit Side Effects"]
+  Effects --> PLC
+  Effects --> Timers
+  Effects --> SSE["SseHub (SSE Stream - 5 s Heartbeat)"]
+  SSE -->|Live Snapshots| UI
+```
+
 ### Layer Separation
 
 | Layer | Directory | Responsibilities |
@@ -95,7 +118,7 @@ For each candidate phase $P$ over queued vehicles $V$ (derived from `arrived_seq
 $$\text{score}(P) = 2 \cdot |V| + \sum_{v \in V} w[\text{type}(v)] + 0.5 \cdot W_{\text{oldest}} + S$$
 
 - **Weights:** `EMERGENCY = 1000`, `TRUCK = 8`, `FORKLIFT = 4`, `EMPLOYEE_VEHICLE = 2`.
-- **$W_{\text{oldest}}$:** $\max(0, (\text{now} - \min(\text{arrived\_at})) / 1000)$ in seconds.
+- **$W_{\text{oldest}}$:** $\max(0, (\text{now} - \min t_{\text{arrived}}) / 1000)$ in seconds (from earliest queued `arrived_at`).
 - **Starvation protection ($S$):** $+500$ if $W_{\text{oldest}} \ge 45\text{ s}$ (`starvationS`), else $0$.
 - **Tie-breaker:** Highest score → earliest `oldest_arrived_at` → ascending `phase.id`.
 
