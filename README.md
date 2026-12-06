@@ -164,5 +164,6 @@ On server boot (`backend/src/application/recovery.ts`, executed before HTTP list
 
 ## 6. AI / Tool Usage
 
-- **AI Assistance:** Used AI coding assistance for initial architecture structuring, TypeScript boilerplate across backend repositories/routes and React/shadcn UI components, unit/integration test generation, and diagnosing the idle `maxGreenS` timer loop.
-- **Human Review & Verification:** All safety invariants, state transition rules, PostgreSQL schema/locking logic, UI behavior, and chunked pull requests were reviewed, tested (`vitest` backend & frontend suites + live browser/DB verification), and merged manually.
+- **Claude (Design Document Drafting):** Used Claude to generate the initial draft of the system design document (`DesignDoc.md`). I manually reviewed the design, corrected edge cases and architecture details, and finalized all design decisions.
+- **Google Antigravity (Gemini 4 Hydrogen — Coding Assistance):** Used Antigravity (Gemini 4 Hydrogen) to implement the backend, frontend, and test suites across small incremental PRs and to help diagnose the idle `maxGreenS` timer loop and UI blinking issues.
+- **Human Ownership & Review:** I made all architecture, scope, and implementation decisions, manually reviewed every code change, verified behavior in the live application and tests, controlled when branches were pushed, and manually merged all pull requests on GitHub.
