@@ -1,17 +1,18 @@
 services:
   - type: web
     name: bay-interlock-api
-    runtime: node
+    runtime: docker
     rootDir: backend
+    dockerfilePath: ./Dockerfile
     plan: free
-    buildCommand: npm ci && npm run build
-    startCommand: npm start
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
       - key: DATABASE_URL
         sync: false
+      - key: DATABASE_SSL
+        value: "true"
       - key: ACK_TIMEOUT_MS
         value: "3000"
       - key: CORS_ORIGIN
