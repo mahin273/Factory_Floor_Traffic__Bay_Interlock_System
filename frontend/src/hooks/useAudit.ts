@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { fetchJunctionHistory, HistoryParams } from '@/services/audit';
 
 export function useAuditHistory(
@@ -9,5 +9,6 @@ export function useAuditHistory(
     queryKey: ['audit-history', junctionId, params],
     queryFn: () => fetchJunctionHistory(junctionId!, params),
     enabled: Boolean(junctionId),
+    placeholderData: keepPreviousData,
   });
 }
