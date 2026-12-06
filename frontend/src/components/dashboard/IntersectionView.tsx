@@ -1,11 +1,40 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Switch } from '@/components/ui/switch';
 import { findPhaseForDirection, formatVehicleType, getConfiguredDirections, shortDirection } from '@/lib/format';
 import { detectConflictingGreens } from '@/lib/invariants';
 import { getSignalVisual, SignalShape } from '@/lib/status';
 import { formatRemainingSeconds } from '@/lib/time';
 import { useAppStore } from '@/store/useAppStore';
-import { Direction, JunctionConfig, JunctionSnapshot, SignalView } from '@/types/api';
+import { Direction, JunctionConfig, JunctionSnapshot, SignalView, VehicleType } from '@/types/api';
+
+const VEHICLE_PRIORITY_ORDER: VehicleType[] = [
+  'EMERGENCY',
+  'TRUCK',
+  'FORKLIFT',
+  'EMPLOYEE_VEHICLE',
+];
+
+const VEHICLE_STYLE: Record<VehicleType, { color: string; short: string }> = {
+  EMERGENCY: { color: '#E05252', short: 'E' },
+  TRUCK: { color: '#D6A84B', short: 'T' },
+  FORKLIFT: { color: '#5799D0', short: 'F' },
+  EMPLOYEE_VEHICLE: { color: '#A0A8B3', short: 'V' },
+};
+
+function expandQueuedVehicles(
+  byType: Partial<Record<VehicleType, number>> | undefined,
+): VehicleType[] {
+  if (!byType) return [];
+  const list: VehicleType[] = [];
+  for (const type of VEHICLE_PRIORITY_ORDER) {
+    const count = byType[type] ?? 0;
+    for (let i = 0; i < count; i++) {
+      list.push(type);
+    }
+  }
+  return list;
+}
 
 function SvgSignalGlyph({
   shape,
@@ -66,6 +95,14 @@ const APPROACH_GEOMETRY: Record<
     stopLine: { x1: number; y1: number; x2: number; y2: number };
     panel: { x: number; y: number; w: number; h: number };
     leader: { x1: number; y1: number; x2: number; y2: number };
+    lane: {
+      startX: number;
+      startY: number;
+      dx: number;
+      dy: number;
+      maxSlots: number;
+      vertical: boolean;
+    };
   }
 > = {
   NORTH: {
@@ -74,6 +111,7 @@ const APPROACH_GEOMETRY: Record<
     stopLine: { x1: 254, y1: 168, x2: 386, y2: 168 },
     panel: { x: 414, y: 24, w: 206, h: 112 },
     leader: { x1: 390, y1: 115, x2: 414, y2: 80 },
+    lane: { startX: 285, startY: 148, dx: 0, dy: -22, maxSlots: 5, vertical: true },
   },
   EAST: {
     road: { x: 390, y: 170, w: 226, h: 140 },
@@ -81,6 +119,7 @@ const APPROACH_GEOMETRY: Record<
     stopLine: { x1: 392, y1: 174, x2: 392, y2: 306 },
     panel: { x: 414, y: 332, w: 206, h: 112 },
     leader: { x1: 440, y1: 310, x2: 470, y2: 332 },
+    lane: { startX: 414, startY: 205, dx: 24, dy: 0, maxSlots: 7, vertical: false },
   },
   SOUTH: {
     road: { x: 250, y: 310, w: 140, h: 150 },
@@ -88,6 +127,7 @@ const APPROACH_GEOMETRY: Record<
     stopLine: { x1: 254, y1: 312, x2: 386, y2: 312 },
     panel: { x: 20, y: 344, w: 206, h: 112 },
     leader: { x1: 250, y1: 375, x2: 226, y2: 395 },
+    lane: { startX: 355, startY: 332, dx: 0, dy: 22, maxSlots: 5, vertical: true },
   },
   WEST: {
     road: { x: 24, y: 170, w: 226, h: 140 },
@@ -95,6 +135,7 @@ const APPROACH_GEOMETRY: Record<
     stopLine: { x1: 248, y1: 174, x2: 248, y2: 306 },
     panel: { x: 20, y: 36, w: 206, h: 112 },
     leader: { x1: 195, y1: 170, x2: 175, y2: 148 },
+    lane: { startX: 226, startY: 275, dx: -24, dy: 0, maxSlots: 7, vertical: false },
   },
 };
 
@@ -106,7 +147,43 @@ export function IntersectionView({
   snapshot: JunctionSnapshot;
 }) {
   const serverOffsetMs = useAppStore((s) => s.serverOffsetMs);
+  const autoClearOnGreen = useAppStore((s) => s.autoClearOnGreen);
+  const setAutoClearOnGreen = useAppStore((s) => s.setAutoClearOnGreen);
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const prevTotalsRef = useRef<Partial<Record<Direction, number>>>({});
+  const [departing, setDeparting] = useState<
+    Array<{ id: string; dir: Direction; vType: VehicleType }>
+  >([]);
+
+  useEffect(() => {
+    prevTotalsRef.current = {};
+    setDeparting([]);
+  }, [config.id]);
+
+  useEffect(() => {
+    const prev = prevTotalsRef.current;
+    const spawned: Array<{ id: string; dir: Direction; vType: VehicleType }> = [];
+    for (const dir of getConfiguredDirections(config)) {
+      const nextTotal = snapshot.queues[dir]?.total ?? 0;
+      const oldTotal = prev[dir];
+      if (oldTotal !== undefined && nextTotal < oldTotal) {
+        const vType = snapshot.queues[dir]?.highest_priority ?? 'TRUCK';
+        spawned.push({
+          id: `${dir}-${Date.now()}-${Math.random()}`,
+          dir,
+          vType,
+        });
+      }
+      prev[dir] = nextTotal;
+    }
+    if (spawned.length > 0) {
+      setDeparting((curr) => [...curr, ...spawned]);
+      window.setTimeout(() => {
+        const ids = new Set(spawned.map((s) => s.id));
+        setDeparting((curr) => curr.filter((d) => !ids.has(d.id)));
+      }, 900);
+    }
+  }, [config, snapshot.queues]);
 
   const needsCountdown =
     (snapshot.stage === 'YELLOW' || snapshot.stage === 'ALL_RED') &&
@@ -144,9 +221,17 @@ export function IntersectionView({
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2">
+      <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-2">
         <CardTitle>Intersection Schematic — {config.name}</CardTitle>
-        <div className="flex items-center gap-3 text-[11px] font-mono-num text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono-num text-muted-foreground">
+          <label className="flex items-center gap-1.5 cursor-pointer text-foreground">
+            <Switch
+              checked={autoClearOnGreen}
+              onCheckedChange={setAutoClearOnGreen}
+              aria-label="Auto-flow clear on GREEN"
+            />
+            <span>Sim Auto-Clear</span>
+          </label>
           <span>Active: {snapshot.active_phase}</span>
           {snapshot.target_phase && (
             <span className="text-primary">Target: {snapshot.target_phase}</span>
@@ -255,6 +340,13 @@ export function IntersectionView({
               ? formatVehicleType(queue.highest_priority)
               : '—';
 
+            const allVehicles = expandQueuedVehicles(queue?.by_type);
+            const hasOverflow = allVehicles.length > g.lane.maxSlots;
+            const visibleVehicles = hasOverflow
+              ? allVehicles.slice(0, g.lane.maxSlots - 1)
+              : allVehicles;
+            const overflowCount = allVehicles.length - visibleVehicles.length;
+
             const stopLineColor = desInvalid ? '#E05252' : desVis.cssVar;
 
             return (
@@ -268,6 +360,61 @@ export function IntersectionView({
                   stroke={stopLineColor}
                   strokeWidth={4}
                 />
+
+                {/* Real queued vehicle markers in the inbound lane */}
+                {visibleVehicles.map((vType, idx) => {
+                  const style = VEHICLE_STYLE[vType];
+                  const cx = g.lane.startX + g.lane.dx * idx;
+                  const cy = g.lane.startY + g.lane.dy * idx;
+                  const w = g.lane.vertical ? 18 : 20;
+                  const h = g.lane.vertical ? 18 : 16;
+                  return (
+                    <g
+                      key={`veh-${dir}-${idx}`}
+                      style={{
+                        transform: `translate(${cx}px, ${cy}px)`,
+                        transition: 'transform 320ms ease-out',
+                      }}
+                      className="motion-reduce:transition-none"
+                    >
+                      <rect
+                        x={-w / 2}
+                        y={-h / 2}
+                        width={w}
+                        height={h}
+                        rx={2.5}
+                        fill={`${style.color}28`}
+                        stroke={style.color}
+                        strokeWidth={1.5}
+                      />
+                      <text
+                        x={0}
+                        y={3.5}
+                        textAnchor="middle"
+                        fill={style.color}
+                        fontSize={9.5}
+                        fontWeight={700}
+                        fontFamily="var(--font-mono)"
+                      >
+                        {style.short}
+                      </text>
+                    </g>
+                  );
+                })}
+
+                {hasOverflow && (
+                  <text
+                    x={g.lane.startX + g.lane.dx * visibleVehicles.length}
+                    y={g.lane.startY + g.lane.dy * visibleVehicles.length + 3.5}
+                    textAnchor="middle"
+                    fill="#A0A8B3"
+                    fontSize={9.5}
+                    fontWeight={600}
+                    fontFamily="var(--font-mono)"
+                  >
+                    +{overflowCount}
+                  </text>
+                )}
 
                 {/* Leader line to corner panel */}
                 <line
@@ -466,13 +613,53 @@ export function IntersectionView({
               </g>
             );
           })}
+
+          {/* Departing vehicles crossing the intersection on real clearance events */}
+          {departing.map((d) => {
+            const style = VEHICLE_STYLE[d.vType];
+            const vertical = d.dir === 'NORTH' || d.dir === 'SOUTH';
+            const w = vertical ? 18 : 20;
+            const h = vertical ? 18 : 16;
+            return (
+              <g key={d.id} className={`veh-depart-${d.dir}`}>
+                <rect
+                  x={-w / 2}
+                  y={-h / 2}
+                  width={w}
+                  height={h}
+                  rx={2.5}
+                  fill={`${style.color}40`}
+                  stroke={style.color}
+                  strokeWidth={1.75}
+                />
+                <text
+                  x={0}
+                  y={3.5}
+                  textAnchor="middle"
+                  fill={style.color}
+                  fontSize={9.5}
+                  fontWeight={700}
+                  fontFamily="var(--font-mono)"
+                >
+                  {style.short}
+                </text>
+              </g>
+            );
+          })}
         </svg>
 
         {/* Static accessible legend */}
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground font-mono-num">
           <div className="flex flex-wrap items-center gap-4">
-            <span>DES = Outlined (Desired)</span>
-            <span>ACT = Filled (Controller Reported)</span>
+            <span>DES = Outlined</span>
+            <span>ACT = Filled</span>
+            <span>
+              Vehicles:{' '}
+              <span className="text-[#E05252]">[E] Emg</span> ·{' '}
+              <span className="text-[#D6A84B]">[T] Truck</span> ·{' '}
+              <span className="text-[#5799D0]">[F] Forklift</span> ·{' '}
+              <span className="text-[#A0A8B3]">[V] Emp</span>
+            </span>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-[#35B879]">● G GREEN</span>

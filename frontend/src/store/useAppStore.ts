@@ -57,9 +57,11 @@ interface AppState {
   recentAuditByJunction: Record<string, AuditRecord[]>;
   pendingHistoryNewCount: Record<string, number>;
   trackedCommands: TrackedCommand[];
+  autoClearOnGreen: boolean;
 
   setSelectedJunctionId: (id: string) => void;
   setOperatorId: (id: string) => void;
+  setAutoClearOnGreen: (enabled: boolean) => void;
   setConnection: (connection: ConnectionState) => void;
   markHeartbeat: (serverTime?: number) => void;
   upsertJunctionDetail: (config: JunctionConfig, snapshot: JunctionSnapshot) => void;
@@ -88,6 +90,7 @@ export const useAppStore = create<AppState>((set) => ({
   recentAuditByJunction: {},
   pendingHistoryNewCount: {},
   trackedCommands: [],
+  autoClearOnGreen: false,
 
   setSelectedJunctionId: (id) => {
     writeLocalStorage(JUNCTION_STORAGE_KEY, id);
@@ -99,6 +102,8 @@ export const useAppStore = create<AppState>((set) => ({
     writeLocalStorage(OPERATOR_STORAGE_KEY, trimmed);
     set({ operatorId: trimmed });
   },
+
+  setAutoClearOnGreen: (enabled) => set({ autoClearOnGreen: enabled }),
 
   setConnection: (connection) => set({ connection }),
 

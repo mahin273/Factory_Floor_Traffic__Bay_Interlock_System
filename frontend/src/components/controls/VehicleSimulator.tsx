@@ -13,11 +13,13 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { useCommandTracker } from '@/hooks/useCommandTracker';
 import { useConnection } from '@/hooks/useConnection';
 import { useQueuedVehicles } from '@/hooks/useJunctions';
 import { getConfiguredDirections } from '@/lib/format';
+import { useAppStore } from '@/store/useAppStore';
 import { Direction, JunctionConfig, JunctionSnapshot, VehicleType } from '@/types/api';
 
 let simCounter = 1;
@@ -33,6 +35,8 @@ export function VehicleSimulator({
   const { controlsDisabled } = useConnection();
   const { submitTelemetry } = useCommandTracker();
   const { data: queuedVehicles = [] } = useQueuedVehicles(snapshot.id);
+  const autoClearOnGreen = useAppStore((s) => s.autoClearOnGreen);
+  const setAutoClearOnGreen = useAppStore((s) => s.setAutoClearOnGreen);
 
   const [arrivalDir, setArrivalDir] = useState<Direction>(dirs[0] ?? 'NORTH');
   const [vehicleType, setVehicleType] = useState<Exclude<VehicleType, 'EMERGENCY'>>('TRUCK');
@@ -196,6 +200,25 @@ export function VehicleSimulator({
               )}
             </Tooltip>
           </TooltipProvider>
+        </div>
+
+        <Separator />
+
+        {/* Simulation Auto-Clear Toggle */}
+        <div className="flex items-center justify-between gap-3 rounded-sm border border-border bg-secondary/40 px-3 py-2">
+          <div>
+            <div className="text-xs font-medium text-foreground">
+              Auto-clear queued vehicles on GREEN (Simulation)
+            </div>
+            <div className="text-[11px] text-muted-foreground">
+              Automatically dispatches VEHICLE_CLEARED events every 1.5 s while an approach is confirmed GREEN.
+            </div>
+          </div>
+          <Switch
+            checked={autoClearOnGreen}
+            onCheckedChange={setAutoClearOnGreen}
+            aria-label="Auto-clear queued vehicles on GREEN"
+          />
         </div>
 
         <Separator />
