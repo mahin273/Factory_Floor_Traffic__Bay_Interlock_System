@@ -44,6 +44,29 @@ cd backend && npm run stress
 
 ## 1. Architecture & Concurrency Strategy
 
+### System Architecture
+
+```mermaid
+flowchart TD
+  UI["Operator Console (frontend/src)"] -->|REST Commands and Telemetry| HTTP["Transport Layer (backend/src/http - Express 5 + Zod)"]
+  Timers["TimerRuntime (Deadlines + 1 s Sweep)"] -->|TICK| Actor
+  PLC["ControllerAdapter (PLC ACK / NACK)"] -->|CONTROLLER_ACK| Actor
+  HTTP -->|Enqueue Intent or Event| Actor["Application Layer (JunctionActor Serial Mailbox)"]
+
+  subgraph Tx ["Infrastructure Transaction (withTx - READ COMMITTED)"]
+    Lock["SELECT ... FOR UPDATE + Idempotency"] --> Domain["Domain Engine (decide + Safety Invariants)"]
+    Domain --> Persist["Optimistic Version Check + Audit Log"]
+  end
+
+  Actor --> Lock
+  Persist <--> DB[("PostgreSQL (junctions, vehicles, telemetry_events, processed_commands, audit_log)")]
+  Persist -- "After COMMIT (Persist-Before-Effect)" --> Effects["Post-Commit Side Effects"]
+  Effects --> PLC
+  Effects --> Timers
+  Effects --> SSE["SseHub (SSE Stream - 5 s Heartbeat)"]
+  SSE -->|Live Snapshots| UI
+```
+
 ### Layer Separation
 
 | Layer | Directory | Responsibilities |
