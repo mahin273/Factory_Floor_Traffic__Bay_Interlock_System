@@ -28,4 +28,6 @@ export const env = {
     'postgres://traffic:traffic@localhost:5432/traffic_test',
   ackTimeoutMs: Number(process.env.ACK_TIMEOUT_MS ?? 3000),
   logLevel: process.env.LOG_LEVEL ?? 'info',
+  corsOrigin: process.env.CORS_ORIGIN ?? '*',
+  databaseSsl: process.env.DATABASE_SSL === 'true',
 };

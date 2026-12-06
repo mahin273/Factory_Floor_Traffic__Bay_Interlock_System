@@ -1,6 +1,7 @@
 import cors from 'cors';
 import express, { Express } from 'express';
 import { JunctionRegistry } from '../application/registry.js';
+import { env } from '../infra/env.js';
 import { errorMiddleware, notFoundHandler } from './errors.js';
 import { createControllerRouter } from './routes/controller.js';
 import { createHealthRouter } from './routes/health.js';
@@ -9,7 +10,11 @@ import { createTelemetryRouter } from './routes/telemetry.js';
 
 export function createApp(registry: JunctionRegistry): Express {
   const app = express();
-  app.use(cors());
+  const origin =
+    env.corsOrigin === '*'
+      ? '*'
+      : env.corsOrigin.split(',').map((s) => s.trim());
+  app.use(cors({ origin }));
   app.use(express.json({ limit: '256kb' }));
 
   app.use(createHealthRouter(registry));

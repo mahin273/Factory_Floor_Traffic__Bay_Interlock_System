@@ -5,8 +5,17 @@ import { env } from './env.js';
 types.setTypeParser(20, (val: string) => Number(val));
 
 export function createPool(connectionString = env.databaseUrl): Pool {
+  const isLocal =
+    connectionString.includes('localhost') ||
+    connectionString.includes('127.0.0.1');
+  const useSsl =
+    env.databaseSsl ||
+    connectionString.includes('sslmode=require') ||
+    (process.env.NODE_ENV === 'production' && !isLocal);
+
   return new Pool({
     connectionString,
+    ...(useSsl ? { ssl: { rejectUnauthorized: false } } : {}),
     max: 10,
     idleTimeoutMillis: 30000,
     connectionTimeoutMillis: 5000,
