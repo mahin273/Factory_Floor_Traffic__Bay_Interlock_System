@@ -95,7 +95,7 @@ For each candidate phase $P$ over queued vehicles $V$ (derived from `arrived_seq
 $$\text{score}(P) = 2 \cdot |V| + \sum_{v \in V} w[\text{type}(v)] + 0.5 \cdot W_{\text{oldest}} + S$$
 
 - **Weights:** `EMERGENCY = 1000`, `TRUCK = 8`, `FORKLIFT = 4`, `EMPLOYEE_VEHICLE = 2`.
-- **$W_{\text{oldest}}$:** $\max(0, (\text{now} - \min(\text{arrived\_at})) / 1000)$ in seconds.
+- **$W_{\text{oldest}}$:** $\max(0, (\text{now} - \min t_{\text{arrived}}) / 1000)$ in seconds (from earliest queued `arrived_at`).
 - **Starvation protection ($S$):** $+500$ if $W_{\text{oldest}} \ge 45\text{ s}$ (`starvationS`), else $0$.
 - **Tie-breaker:** Highest score → earliest `oldest_arrived_at` → ascending `phase.id`.
 
